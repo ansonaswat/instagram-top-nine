@@ -3,24 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111019">
 <title>Instagram Top Nine</title>
+<link rel="icon" href="/favicon.ico" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/app.js" defer></script>
 </head>
 <body>
 <main>
-<header><h1>Instagram<br>Top Nine</h1>
-<p>Turn a public Instagram account’s most-liked posts into a 3×3 collage.</p></header>
-<form>
-<label>Instagram handle<input name="handle" placeholder="@yourhandle" autocomplete="off" maxlength="31" required></label>
-<label>Year<input name="year" type="number" min="2010" required></label>
-<button type="submit">Create collage</button>
-</form>
-<p id="status" role="status"></p>
-<section id="result" hidden aria-label="Ranked collage">
-<img id="collage" alt="Instagram images in descending order by likes">
-<div><a id="download" class="download">Download PNG</a><ol id="ranking"></ol></div>
-</section>
+<div class="workspace">
+  <div class="controls">
+    <header>
+      <div class="brand"><img src="/favicon.ico" alt="" width="28" height="28"> Instagram Top Nine</div>
+      <h1>Your year<br>in <em>nine.</em></h1>
+      <p>Make a collage of your most-liked Instagram posts and Reels.</p>
+    </header>
+    <form id="lookup">
+      <label for="handle">Instagram handle</label>
+      <div class="fields">
+        <input id="handle" name="handle" placeholder="yourhandle" autocomplete="off" maxlength="31" required>
+        <label class="sr-only" for="year">Year</label>
+        <input id="year" name="year" type="number" min="2010" required>
+      </div>
+      <button class="primary" type="submit">Create collage <span aria-hidden="true">↗</span></button>
+    </form>
+    <details id="import">
+      <summary>Use saved images and like counts</summary>
+      <form id="local">
+        <p>Select up to 50 images for the same year, then enter each post’s likes. Images stay in your browser.</p>
+        <label class="sr-only" for="files">Post images</label>
+        <input id="files" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple required>
+        <div id="counts"></div>
+        <button type="submit">Rank selected images</button>
+      </form>
+    </details>
+    <p id="status" role="status"></p>
+  </div>
+  <section class="preview" aria-label="Collage preview">
+    <div class="preview-header"><h2>Collage preview</h2><span>3 × 3</span></div>
+    <div id="placeholder" class="placeholder" aria-label="Empty three by three grid">
+      <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <div id="result" hidden>
+      <img id="collage" alt="Instagram posts ranked by likes">
+      <a id="download">Download PNG</a>
+      <ol id="ranking"></ol>
+    </div>
+  </section>
+</div>
 </main>
 </body>
 </html>

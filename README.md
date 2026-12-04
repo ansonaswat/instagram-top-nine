@@ -6,6 +6,8 @@ Enter a public Instagram handle and a year to download a 2400 × 2400 PNG. Posts
 
 The server runs [Instaloader](https://github.com/instaloader/instaloader), a free, open-source scraper, without Meta API keys or user credentials. It reads the profile and Reels feeds and deduplicates by shortcode. Instagram may limit or reject anonymous requests, especially from cloud IPs. The app reports upstream lookup failures and excludes unavailable like counts. Each feed scan is bounded and stops after reaching older posts in the chronological part of the feed. Results are cached in memory for ten minutes.
 
+If Instagram blocks the lookup, use the saved-image form. Select up to 50 images for the same year and enter their like counts. The browser ranks them, keeps up to nine, and generates the PNG locally. For equal counts, selection order determines placement. Images and counts stay in the browser.
+
 [Apify offers hosted Instagram scraping](https://apify.com/instagram-data-api/instagram-scraper) with limited free credits and an API token. It can be evaluated as a hosted alternative if anonymous scraping fails on your host.
 
 ## Run with Docker

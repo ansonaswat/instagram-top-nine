@@ -49,7 +49,11 @@ def scan(handle, year):
     except instaloader.exceptions.ProfileNotExistsException as exc:
         raise LookupFailure("Instagram could not resolve this public handle.", 404) from exc
     except instaloader.exceptions.InstaloaderException as exc:
-        raise LookupFailure("Instagram did not allow a complete public lookup. Try again later.", 503) from exc
+        app.logger.warning("Instagram lookup unavailable (%s)", type(exc).__name__)
+        raise LookupFailure(
+            "Instagram blocked or limited the public lookup. You can still make a collage from saved images and like counts.",
+            503,
+        ) from exc
     finally:
         loader.close()
     return posts
@@ -104,6 +108,11 @@ def index():
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/favicon.ico")
+def favicon():
+    return app.send_static_file("favicon.svg")
 
 
 @app.get("/api/collage")
