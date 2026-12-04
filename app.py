@@ -81,29 +81,68 @@ def scan_hosted(handle, year, token):
             rows = response.json()
             if not isinstance(rows, list):
                 raise ValueError("Unexpected dataset")
-            if len(rows) >= limit:
-                raise LookupFailure("The data provider reached its result limit for this year.", 422)
-            for row in rows:
-                if not isinstance(row, dict):
-                    raise ValueError("Unexpected dataset row")
-                url = row.get("url") or row.get("postUrl")
-                path = urlsplit(url).path if isinstance(url, str) else ""
-                match = re.search(r"/(p|reel)/([A-Za-z0-9_-]+)/?$", path)
-                stamp = row.get("timestamp") or row.get("postedAt") or row.get("postedAtIso")
-                if not match or not isinstance(stamp, str):
-                    raise ValueError("Provider did not return post dates and links")
-                date = datetime.fromisoformat(stamp)
-                if date.tzinfo is None:
-                    raise ValueError("Post timestamp has no timezone")
-                date = date.astimezone(timezone.utc)
-                if date.year != year:
-                    continue
-                count = row.get("likesCount", row.get("likes"))
-                cover_url = row.get("displayUrl") or row.get("coverUrl") or row.get("imageUrl")
-                kind = "reel" if feed == "reels" else match[1]
-                posts[match[2]] = (count if type(count) is int else -1, date, kind, cover_url or "")
+            for code, post in hosted_posts(rows, feed, year, limit).items():
+                previous = posts.get(code)
+                if previous:
+                    count, date, kind, cover_url = post
+                    post = (count if count >= 0 else previous[0], date, kind,
+                            cover_url or previous[3])
+                posts[code] = post
         except (requests.RequestException, ValueError) as exc:
+            app.logger.warning("Hosted Instagram %s lookup failed: %s", feed, type(exc).__name__)
             raise LookupFailure("The hosted Instagram provider returned incomplete or unavailable data.", 503) from exc
+    return posts
+
+
+def hosted_posts(rows, feed, year, limit):
+    posts = {}
+    media_rows = 0
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("Unexpected dataset row")
+        if row.get("stoppedAtChargeLimit") or row.get("stoppedAtTimeLimit"):
+            raise LookupFailure("The provider stopped before finishing the selected year.", 422)
+        summary_fields = ("type", "_type", "kind", "recordType", "status")
+        if "stoppedAtChargeLimit" in row or any(
+            str(row.get(key, "")).lower() == "summary" for key in summary_fields
+        ):
+            continue
+        if row.get("error"):
+            reason = str(row["error"]).lower()
+            if reason in {"private", "private_profile", "private_account"}:
+                raise LookupFailure("This Instagram profile is private.", 403)
+            if reason in {"not_found", "user_not_found", "profile_not_found", "username_not_found"}:
+                raise LookupFailure("Instagram handle not found. Check the spelling and try again.", 404)
+            if reason in {"empty_date_range", "no_posts_in_date_range", "no_items_in_date_range"}:
+                continue
+            safe_reason = reason if re.fullmatch(r"[a-z0-9_-]{1,60}", reason) else "unknown"
+            app.logger.warning("Hosted Instagram %s feed returned %s", feed, safe_reason)
+            raise LookupFailure(f"The provider could not verify the Instagram {feed} feed. "
+                                "Check that the handle is public and spelled correctly.", 503)
+        url = row.get("url") or row.get("postUrl")
+        path = urlsplit(url).path if isinstance(url, str) else ""
+        match = re.search(r"/(p|reel)/([A-Za-z0-9_-]+)/?$", path)
+        code = match[2] if match else row.get("shortCode", "")
+        stamp = row.get("timestamp") or row.get("takenAt") or row.get("postedAt") or row.get("postedAtIso")
+        if not isinstance(code, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", code) or not isinstance(stamp, str):
+            app.logger.warning("Hosted Instagram %s feed returned a row without a post identifier or date", feed)
+            raise ValueError("Provider did not return post dates and identifiers")
+        media_rows += 1
+        date = datetime.fromisoformat(stamp)
+        if date.tzinfo is None:
+            raise ValueError("Post timestamp has no timezone")
+        date = date.astimezone(timezone.utc)
+        if date.year != year:
+            continue
+        count = row.get("likesCount")
+        if count is None:
+            count = row.get("likes")
+        cover_url = row.get("displayUrl") or row.get("coverUrl") or row.get("imageUrl")
+        kind = "reel" if feed == "reels" or row.get("productType") == "clips" or (match and match[1] == "reel") else "p"
+        posts[code] = (count if type(count) is int else -1, date, kind,
+                       cover_url if isinstance(cover_url, str) else "")
+    if media_rows >= limit:
+        raise LookupFailure("The data provider reached its result limit for this year.", 422)
     return posts
 
 
