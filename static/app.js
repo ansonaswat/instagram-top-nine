@@ -13,7 +13,7 @@ form.addEventListener("submit", async (event) => {
   button.disabled = true;
   result.hidden = true;
   statusMessage.classList.remove("error");
-  statusMessage.textContent = "Checking Instagram posts and creating your collage.";
+  statusMessage.textContent = "Checking Instagram posts and creating your collage…";
   try {
     const response = await fetch("/api/collage?" + query + "&format=png");
     if (!response.ok) {

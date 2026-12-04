@@ -1,6 +1,6 @@
 # Instagram Top Nine
 
-Enter a public Instagram handle and a year to download a 2400 x 2400 PNG. Posts are ordered by visible likes, newest first when tied, then by shortcode. Results run left to right, top to bottom. Dates use UTC. Carousel and Reel tiles use the cover returned by Instagram. Empty slots remain blank when fewer than nine eligible posts are found.
+Enter a public Instagram handle and a year to download a 2400 × 2400 PNG. Posts are ordered by visible likes, newest first when tied, then by shortcode. Results run left to right, top to bottom. Dates use UTC. Carousel and Reel tiles use the cover returned by Instagram. Empty slots remain blank when fewer than nine eligible posts are found.
 
 ## Data source
 
@@ -21,4 +21,4 @@ Connect this repository as a Railway service and generate a domain in the servic
 
 ## License
 
-MIT covers this app's source code. Instagram post media retains its existing ownership.
+MIT covers this app’s source code. Instagram post media retains its existing ownership.
