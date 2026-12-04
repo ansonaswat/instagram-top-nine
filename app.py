@@ -88,9 +88,11 @@ def scan_hosted(handle, year, token):
                     post = (count if count >= 0 else previous[0], date, kind,
                             cover_url or previous[3])
                 posts[code] = post
+        except requests.Timeout as exc:
+            raise LookupFailure(f"The hosted provider timed out while checking {feed}.", 504) from exc
         except (requests.RequestException, ValueError) as exc:
             app.logger.warning("Hosted Instagram %s lookup failed: %s", feed, type(exc).__name__)
-            raise LookupFailure("The hosted Instagram provider returned incomplete or unavailable data.", 503) from exc
+            raise LookupFailure(f"The hosted provider did not return a readable {feed} dataset.", 503) from exc
     return posts
 
 
@@ -103,7 +105,7 @@ def hosted_posts(rows, feed, year, limit):
         if row.get("stoppedAtChargeLimit") or row.get("stoppedAtTimeLimit"):
             raise LookupFailure("The provider stopped before finishing the selected year.", 422)
         summary_fields = ("type", "_type", "kind", "recordType", "status")
-        if "stoppedAtChargeLimit" in row or any(
+        if "stoppedAtChargeLimit" in row or "SUMMARY" in row or any(
             str(row.get(key, "")).lower() == "summary" for key in summary_fields
         ):
             continue
@@ -122,16 +124,25 @@ def hosted_posts(rows, feed, year, limit):
         url = row.get("url") or row.get("postUrl")
         path = urlsplit(url).path if isinstance(url, str) else ""
         match = re.search(r"/(p|reel)/([A-Za-z0-9_-]+)/?$", path)
-        code = match[2] if match else row.get("shortCode", "")
+        code = match[2] if match else row.get("shortCode") or row.get("shortcode") or row.get("code")
         stamp = row.get("timestamp") or row.get("takenAt") or row.get("postedAt") or row.get("postedAtIso")
-        if not isinstance(code, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", code) or not isinstance(stamp, str):
-            app.logger.warning("Hosted Instagram %s feed returned a row without a post identifier or date", feed)
-            raise ValueError("Provider did not return post dates and identifiers")
+        if not isinstance(code, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", code) or stamp is None:
+            fields = ", ".join(sorted(k for k in row if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,29}", k))[:16])
+            app.logger.warning("Unexpected hosted Instagram %s row fields: %s", feed, fields)
+            raise LookupFailure(f"The provider returned an unrecognized {feed} record. "
+                                f"Fields: {fields or 'none'}.", 503)
         media_rows += 1
-        date = datetime.fromisoformat(stamp)
-        if date.tzinfo is None:
-            raise ValueError("Post timestamp has no timezone")
-        date = date.astimezone(timezone.utc)
+        try:
+            if isinstance(stamp, str) and not stamp.isdecimal():
+                date = datetime.fromisoformat(stamp)
+                if date.tzinfo is None:
+                    raise ValueError("Post timestamp has no timezone")
+                date = date.astimezone(timezone.utc)
+            else:
+                seconds = float(stamp)
+                date = datetime.fromtimestamp(seconds / 1000 if seconds >= 10**12 else seconds, timezone.utc)
+        except (TypeError, ValueError, OverflowError, OSError) as exc:
+            raise LookupFailure(f"The provider returned an unreadable date in the {feed} feed.", 503) from exc
         if date.year != year:
             continue
         count = row.get("likesCount")
