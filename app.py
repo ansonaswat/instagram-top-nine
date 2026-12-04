@@ -51,11 +51,59 @@ def scan(handle, year):
     except instaloader.exceptions.InstaloaderException as exc:
         app.logger.warning("Instagram lookup unavailable (%s)", type(exc).__name__)
         raise LookupFailure(
-            "Instagram blocked or limited the public lookup. You can still make a collage from saved images and like counts.",
+            "Instagram blocked the public lookup. A hosted data provider can be configured by the operator.",
             503,
         ) from exc
     finally:
         loader.close()
+    return posts
+
+
+def scan_hosted(handle, year, token):
+    endpoint = "https://api.apify.com/v2/acts/nologin~instagram-scraper/run-sync-get-dataset-items"
+    limit = 100
+    posts = {}
+    for feed in ("posts", "reels"):
+        try:
+            response = requests.post(
+                endpoint,
+                headers={"Authorization": f"Bearer {token}"},
+                params={"timeout": 40, "maxTotalChargeUsd": "0.26"},
+                json={"directUrls": [f"https://www.instagram.com/{handle}/"],
+                      "resultsType": feed, "resultsLimit": limit,
+                      "onlyPostsNewerThan": f"{year - 1}-12-31",
+                      "onlyPostsOlderThan": f"{year + 1}-01-01"},
+                timeout=(5, 53), allow_redirects=False,
+            )
+            if response.status_code != 201 and response.status_code != 200:
+                app.logger.warning("Hosted Instagram provider returned HTTP %d", response.status_code)
+                raise LookupFailure("The hosted Instagram provider could not complete the lookup.", 503)
+            rows = response.json()
+            if not isinstance(rows, list):
+                raise ValueError("Unexpected dataset")
+            if len(rows) >= limit:
+                raise LookupFailure("The data provider reached its result limit for this year.", 422)
+            for row in rows:
+                if not isinstance(row, dict):
+                    raise ValueError("Unexpected dataset row")
+                url = row.get("url") or row.get("postUrl")
+                path = urlsplit(url).path if isinstance(url, str) else ""
+                match = re.search(r"/(p|reel)/([A-Za-z0-9_-]+)/?$", path)
+                stamp = row.get("timestamp") or row.get("postedAt") or row.get("postedAtIso")
+                if not match or not isinstance(stamp, str):
+                    raise ValueError("Provider did not return post dates and links")
+                date = datetime.fromisoformat(stamp)
+                if date.tzinfo is None:
+                    raise ValueError("Post timestamp has no timezone")
+                date = date.astimezone(timezone.utc)
+                if date.year != year:
+                    continue
+                count = row.get("likesCount", row.get("likes"))
+                cover_url = row.get("displayUrl") or row.get("coverUrl") or row.get("imageUrl")
+                kind = "reel" if feed == "reels" else match[1]
+                posts[match[2]] = (count if type(count) is int else -1, date, kind, cover_url or "")
+        except (requests.RequestException, ValueError) as exc:
+            raise LookupFailure("The hosted Instagram provider returned incomplete or unavailable data.", 503) from exc
     return posts
 
 
@@ -128,7 +176,8 @@ def collage():
         if key in cache and cache[key][0] > time.monotonic():
             _, metadata, png = cache[key]
         else:
-            posts = scan(handle, year)
+            token = os.getenv("APIFY_TOKEN")
+            posts = scan_hosted(handle, year, token) if token else scan(handle, year)
             ranked = rank(posts)
             if not ranked:
                 return jsonify(error="No posts with visible like counts were found for that year."), 404
