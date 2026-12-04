@@ -104,8 +104,8 @@ def hosted_posts(rows, feed, year, limit):
             raise ValueError("Unexpected dataset row")
         if row.get("stoppedAtChargeLimit") or row.get("stoppedAtTimeLimit"):
             raise LookupFailure("The provider stopped before finishing the selected year.", 422)
-        summary_fields = ("type", "_type", "kind", "recordType", "status")
-        if "stoppedAtChargeLimit" in row or "SUMMARY" in row or any(
+        summary_fields = ("type", "_type", "kind", "recordType", "rowType", "status")
+        if "stoppedAtChargeLimit" in row or "SUMMARY" in row or {"chargedByEvent", "freeRowsByKind", "inputsByKind"} <= row.keys() or any(
             str(row.get(key, "")).lower() == "summary" for key in summary_fields
         ):
             continue
@@ -129,8 +129,7 @@ def hosted_posts(rows, feed, year, limit):
         if not isinstance(code, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", code) or stamp is None:
             fields = ", ".join(sorted(k for k in row if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,29}", k))[:16])
             app.logger.warning("Unexpected hosted Instagram %s row fields: %s", feed, fields)
-            raise LookupFailure(f"The provider returned an unrecognized {feed} record. "
-                                f"Fields: {fields or 'none'}.", 503)
+            raise LookupFailure(f"The provider returned an unrecognized {feed} record.", 503)
         media_rows += 1
         try:
             if isinstance(stamp, str) and not stamp.isdecimal():
