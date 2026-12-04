@@ -2,6 +2,7 @@ const lookup = document.querySelector("#lookup");
 const statusMessage = document.querySelector("#status");
 const result = document.querySelector("#result");
 const placeholder = document.querySelector("#placeholder");
+const progress = document.querySelector("#progress");
 const download = document.querySelector("#download");
 lookup.elements.year.max = lookup.elements.year.value = new Date().getUTCFullYear();
 let previewUrl;
@@ -41,6 +42,7 @@ async function generate(form, work) {
   busy = true;
   const button = form.querySelector("button");
   button.disabled = true;
+  progress.hidden = false;
   try {
     await work();
   } catch (error) {
@@ -48,6 +50,7 @@ async function generate(form, work) {
   } finally {
     busy = false;
     button.disabled = false;
+    progress.hidden = true;
   }
 }
 
@@ -64,6 +67,7 @@ lookup.addEventListener("submit", (event) => {
     }
     const data = JSON.parse(response.headers.get("X-Collage-Ranking"));
     const name = query.get("handle").trim().replace(/^@/, "");
+    setStatus("Loading your collage preview.");
     showCollage(await response.blob(), data.posts, name + "-top-nine-" + query.get("year") + ".png");
     setStatus(data.unranked ? data.unranked + " posts had unavailable like counts." : "");
   });
