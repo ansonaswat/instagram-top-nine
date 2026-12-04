@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instagram Top Nine</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<main>
+<header><h1>Instagram<br>Top Nine</h1>
+<p>Turn a public Instagram account's most-liked posts into a 3x3 collage.</p></header>
+<form>
+<label>Instagram handle<input name="handle" placeholder="@yourhandle" autocomplete="off" maxlength="31" required></label>
+<label>Year<input name="year" type="number" min="2010" required></label>
+<button type="submit">Create collage</button>
+</form>
+<p id="status" role="status"></p>
+<section id="result" hidden aria-label="Ranked collage">
+<img id="collage" alt="Instagram images in descending order by likes">
+<div><a id="download" class="download">Download PNG</a><ol id="ranking"></ol></div>
+</section>
+</main>
+</body>
+</html>
