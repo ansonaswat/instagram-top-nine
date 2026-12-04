@@ -8,6 +8,7 @@
 <link rel="icon" href="/favicon.ico" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/app.js" defer></script>
+<script async src="https://js.stripe.com/v3/buy-button.js"></script>
 </head>
 <body>
 <main>
@@ -42,6 +43,13 @@
     </div>
   </section>
 </div>
+<footer class="support">
+  <p>Enjoy your collage? Support Instagram Top Nine.</p>
+  <stripe-buy-button
+    buy-button-id="buy_btn_1UipDrLZ1trdfwgDRlC3cDT3"
+    publishable-key="pk_live_51PahLOLZ1trdfwgDsdpJCElyT7ivp0qpkVx3BxliAoYGv1udt0rIYo62e28oBhE8byGTGTm2t5x1HPDaMSd3IMYp006ap5Z2XC"
+  ></stripe-buy-button>
+</footer>
 </main>
 </body>
 </html>
