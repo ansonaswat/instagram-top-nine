@@ -212,6 +212,16 @@ def favicon():
     return app.send_static_file("favicon.svg")
 
 
+@app.get("/robots.txt")
+def robots():
+    return app.send_static_file("robots.txt")
+
+
+@app.get("/sitemap.xml")
+def sitemap():
+    return app.send_static_file("sitemap.xml")
+
+
 @app.get("/api/collage")
 def collage():
     handle = request.args.get("handle", "").strip().removeprefix("@").lower()

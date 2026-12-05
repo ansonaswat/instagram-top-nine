@@ -40,6 +40,11 @@ button:disabled { opacity: .65; cursor: wait; }
 #download { display: inline-flex; align-items: center; text-decoration: none; margin-top: 14px; }
 #ranking { color: var(--muted); columns: 2; padding-left: 24px; }
 #ranking a { color: var(--accent); }
+.guide { margin-top: clamp(28px, 5vw, 64px); padding-top: 24px; border-top: 1px solid var(--line); }
+.guide :is(p, ol) { max-width: 70ch; color: var(--muted); }
+.guide h2 { margin-top: 0; }
+header h1 { font-size: clamp(48px, 7vw, 95px); }
+header h1 em { font-size: .76em; }
 .support { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: clamp(24px, 4vw, 48px); padding-block: 24px; border-top: 1px solid var(--line); text-align: center; }
 .support p { margin: 0; color: var(--muted); font-size: .9rem; }
 .support stripe-buy-button { display: block; max-width: 100%; }
