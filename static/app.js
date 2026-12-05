@@ -82,14 +82,13 @@ async function loadVerification() {
     if (!response.ok) throw new Error("Human verification is temporarily unavailable.");
     const {site_key} = await response.json();
     const script = document.createElement("script");
-    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onCollageTurnstileReady";
     await new Promise((resolve, reject) => {
-      script.onload = resolve;
+      window.onCollageTurnstileReady = resolve;
       script.onerror = () => reject(new Error("Could not load human verification. Reload the page to try again."));
       document.head.append(script);
     });
-    window.turnstile.ready(() => {
-      verificationWidget = window.turnstile.render("#verification", {
+    verificationWidget = window.turnstile.render("#verification", {
         sitekey: site_key,
         action: "create_collage",
         theme: "dark",
@@ -106,7 +105,6 @@ async function loadVerification() {
           submitButton.disabled = true;
           if (!busy) setStatus("Human verification could not load. Reload the page to try again.", true);
         }
-      });
     });
   } catch (error) {
     setStatus(error.message, true);
