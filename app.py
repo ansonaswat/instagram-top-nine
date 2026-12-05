@@ -222,13 +222,52 @@ def sitemap():
     return app.send_static_file("sitemap.xml")
 
 
-@app.get("/api/collage")
+@app.get("/api/turnstile")
+def turnstile_settings():
+    key = os.getenv("TURNSTILE_SITE_KEY")
+    if not key or not os.getenv("TURNSTILE_SECRET_KEY"):
+        return jsonify(error="Human verification is temporarily unavailable."), 503
+    return jsonify(site_key=key)
+
+
+def verify_turnstile(token):
+    secret = os.getenv("TURNSTILE_SECRET_KEY")
+    if not secret or not os.getenv("TURNSTILE_SITE_KEY"):
+        raise LookupFailure("Human verification is temporarily unavailable.", 503)
+    if not token or len(token) > 2048:
+        raise LookupFailure("Complete the human verification and try again.", 403)
+    try:
+        response = requests.post(
+            "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+            data={"secret": secret, "response": token}, timeout=(3, 5),
+            allow_redirects=False,
+        )
+        if response.status_code != 200:
+            raise ValueError("Unexpected verification response")
+        result = response.json()
+        if not isinstance(result, dict):
+            raise ValueError("Unexpected verification response")
+    except (requests.RequestException, ValueError) as exc:
+        raise LookupFailure("Human verification is temporarily unavailable.", 503) from exc
+    allowed_hosts = {"instagram-top-nine-production.up.railway.app", "top-nine.xyz"}
+    if (result.get("success") is not True or result.get("action") != "create_collage"
+            or result.get("hostname") not in allowed_hosts):
+        raise LookupFailure("Verification expired or failed. Please try again.", 403)
+
+
+@app.post("/api/collage")
 def collage():
-    handle = request.args.get("handle", "").strip().removeprefix("@").lower()
-    year = request.args.get("year", type=int)
+    if request.content_length is None or request.content_length > 4096:
+        return jsonify(error="Invalid collage request size."), 400
+    handle = request.form.get("handle", "").strip().removeprefix("@").lower()
+    year = request.form.get("year", type=int)
     if not re.fullmatch(r"[a-z0-9_.]{1,30}", handle) or not year or not 2010 <= year <= datetime.now(timezone.utc).year:
         return jsonify(error="Enter a valid Instagram handle and year."), 400
     key = handle, year
+    try:
+        verify_turnstile(request.form.get("cf-turnstile-response", ""))
+    except LookupFailure as exc:
+        return jsonify(error=str(exc)), exc.status
     if not lock.acquire(blocking=False):
         return jsonify(error="Another collage is being created. Try again in a moment."), 429
     try:
@@ -255,7 +294,7 @@ def collage():
         return jsonify(error=str(exc)), exc.status
     finally:
         lock.release()
-    if request.args.get("format") == "png":
+    if request.form.get("format") == "png":
         response = send_file(io.BytesIO(png), mimetype="image/png",
                              download_name=f"{handle}-top-nine-{year}.png", max_age=0)
         response.headers["X-Collage-Ranking"] = json.dumps(metadata, separators=(",", ":"))
